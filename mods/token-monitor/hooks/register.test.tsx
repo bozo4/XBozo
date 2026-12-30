@@ -45,8 +45,8 @@ test('the screen shows context, limits and totals on every surface', async ($, o
 
   for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
     const ui = await $.ui.mount({ ...BAND, surface })
-    expect(await ui.find({ type: 'Text', text: /50\.0K\/200\.0K/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /IN 1\.5K/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /150\.0K/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /↑ 1\.5K/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /90%/ })).toBeDefined()
     await ui.unmount()
   }

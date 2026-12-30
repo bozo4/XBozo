@@ -1,5 +1,5 @@
 # token-monitor
 
-A hacker-style screen above the prompt box. It shows the context window (used and remaining), the plan's rate limits (percent remaining and reset time), tokens for the last reply and for the whole session (input, output, cache read, cache write), the number of turns, and an estimated cost. The hide button shrinks it to one line.
+A small, colorful strip above the prompt box. It shows the context window (percent used and tokens remaining), the plan's rate limits (percent used and reset time), tokens in and out for the last reply and the whole session (input includes cache), and an estimated cost. The close button shrinks it to one line.
 
-شاشة على طراز الهاكر فوق مربع المحادثة، تعرض التوكنات والاستهلاك والمتبقي.
+شريط صغير ملون فوق مربع المحادثة، يعرض التوكنات والاستهلاك والمتبقي.

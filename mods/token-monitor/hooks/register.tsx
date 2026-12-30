@@ -7,13 +7,12 @@ const usage = atom({ plugin: 'token-monitor', key: 'usage' } as const, null)
 const totals = atom({ plugin: 'token-monitor', key: 'totals' } as const, null)
 const isHidden = atom({ plugin: 'token-monitor', key: 'isHidden' } as const, false)
 
-const GREEN = '#39ff14'
-const CYAN = '#00e5ff'
-const YELLOW = '#ffd60a'
-const PINK = '#ff2bd6'
-const RED = '#ff3b3b'
-const GREY = '#7a8a7a'
-const BG = '#050a05'
+const VIOLET = '#a78bfa'
+const SKY = '#38bdf8'
+const MINT = '#34d399'
+const AMBER = '#fbbf24'
+const ROSE = '#fb7185'
+const MUTED = '#94a3b8'
 
 const ZERO: Counts = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
 
@@ -32,21 +31,21 @@ const add = (a: Counts, b: Counts): Counts => ({
 })
 
 const fmt = (n: number): string =>
-  n >= 1_000_000 ? `${(n / 1_000_000).toFixed(2)}M` : n >= 1_000 ? `${(n / 1_000).toFixed(1)}K` : `${n}`
+  n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${(n / 1_000).toFixed(1)}K` : `${n}`
 
-// Colour by how much is used up: calm, then warning, then danger.
-const heat = (percent: number): string => (percent >= 85 ? RED : percent >= 60 ? YELLOW : GREEN)
+// Each meter keeps its own colour until it runs low.
+const heat = (percent: number, calm: string): string => (percent >= 85 ? ROSE : percent >= 60 ? AMBER : calm)
 
-const bar = (percent: number, width: number): [string, string] => {
-  const filled = Math.min(width, Math.max(0, Math.round((percent / 100) * width)))
+const bar = (percent: number): [string, string] => {
+  const filled = Math.min(8, Math.max(0, Math.round((percent / 100) * 8)))
 
-  return ['█'.repeat(filled), '░'.repeat(width - filled)]
+  return ['▰'.repeat(filled), '▱'.repeat(8 - filled)]
 }
 
-const LIMIT_NAMES: Record<string, string> = {
-  five_hour: 'حد 5 ساعات',
-  seven_day: 'حد الأسبوع',
-  spend_limit: 'حد الإنفاق',
+const LIMITS: Record<string, [string, string]> = {
+  five_hour: ['5 ساعات', SKY],
+  seven_day: ['الأسبوع', MINT],
+  spend_limit: ['الإنفاق', AMBER],
 }
 
 const until = (resetsAt: string | undefined, now: number): string => {
@@ -55,7 +54,7 @@ const until = (resetsAt: string | undefined, now: number): string => {
   const days = Math.floor(minutes / 1440)
   const hours = Math.floor((minutes % 1440) / 60)
 
-  return days > 0 ? ` · ↻ ${days}d ${hours}h` : ` · ↻ ${hours}h ${minutes % 60}m`
+  return days > 0 ? `↻ ${days}d ${hours}h` : `↻ ${hours}h ${minutes % 60}m`
 }
 
 export const register: Register = on => {
@@ -111,75 +110,62 @@ export const register: Register = on => {
     if (await read($, isHidden)) {
       return (
         <Box gap={1}>
-          <Text mono color={GREEN}>{`▶ TOKEN//MONITOR ${percent}%`}</Text>
+          <Text color={VIOLET}>{`◔ ${percent}%`}</Text>
           <Button key="show" label="إظهار" onPress={() => update($, isHidden, () => false)} />
         </Box>
       )
     }
 
     const now = await $.clock.now()
-    const width = Math.max(10, Math.min(28, e.props.bodyColumns - 46))
-    const used = context?.tokens ?? 0
-    const size = context?.window ?? 0
 
-    const meter = (label: string, pct: number, note: string) => {
-      const [full, empty] = bar(pct, width)
+    const meter = (label: string, pct: number, color: string, note: string) => {
+      const [full, empty] = bar(pct)
 
       return (
-        <Box gap={1} flexWrap="wrap">
-          <Box width={12}>
-            <Text color={CYAN}>{label}</Text>
-          </Box>
+        <Box gap={1}>
+          <Text color={MUTED}>{label}</Text>
           <Box>
-            <Text mono color={heat(pct)}>{full}</Text>
-            <Text mono color={GREY}>{empty}</Text>
+            <Text color={heat(pct, color)}>{full}</Text>
+            <Text color={MUTED} dimColor>{empty}</Text>
           </Box>
-          <Text mono bold color={heat(pct)}>{`${Math.round(pct)}%`}</Text>
-          <Text color={GREY}>{note}</Text>
+          <Text bold color={heat(pct, color)}>{`${Math.round(pct)}%`}</Text>
+          <Text color={MUTED} dimColor>{note}</Text>
         </Box>
       )
     }
 
-    const row = (label: string, c: Counts) => (
-      <Box gap={1} flexWrap="wrap">
-        <Box width={12}>
-          <Text color={CYAN}>{label}</Text>
-        </Box>
-        <Text mono color={GREEN}>{`IN ${fmt(c.input)}`}</Text>
-        <Text mono color={PINK}>{`OUT ${fmt(c.output)}`}</Text>
-        <Text mono color={CYAN}>{`CACHE-READ ${fmt(c.cacheRead)}`}</Text>
-        <Text mono color={YELLOW}>{`CACHE-WRITE ${fmt(c.cacheWrite)}`}</Text>
+    const flow = (label: string, c: Counts) => (
+      <Box gap={1}>
+        <Text color={MUTED}>{label}</Text>
+        <Text color={SKY}>{`↑ ${fmt(c.input + c.cacheRead + c.cacheWrite)}`}</Text>
+        <Text color={VIOLET}>{`↓ ${fmt(c.output)}`}</Text>
       </Box>
     )
 
     return (
-      <Box flexDirection="column" borderStyle="round" borderColor={GREEN} backgroundColor={BG} paddingX={1}>
-        <Box justifyContent="space-between">
-          <Box gap={1}>
-            <Text mono bold color={GREEN}>▌TOKEN//MONITOR</Text>
-            <Text mono color={e.props.isWorking ? PINK : GREEN}>{e.props.isWorking ? '● RUNNING' : '● IDLE'}</Text>
-            <Text mono color={GREY}>{stats?.model ?? ''}</Text>
+      <Box flexDirection="column" borderStyle="round" borderColor={VIOLET} paddingX={1}>
+        <Box justifyContent="space-between" gap={1}>
+          <Box columnGap={3} flexWrap="wrap">
+            {context?.tokens === undefined ? (
+              <Text color={MUTED}>السياق: بانتظار أول رد…</Text>
+            ) : (
+              meter('السياق', percent, VIOLET, `باقي ${fmt(Math.max(0, context.window - context.tokens))}`)
+            )}
+            {(snap?.rateLimits ?? []).map(limit => {
+              const [label, color] = LIMITS[limit.kind] ?? [limit.kind, SKY]
+
+              return meter(label, limit.percentUsed, color, until(limit.resetsAt, now))
+            })}
           </Box>
-          <Button key="hide" label="إخفاء" onPress={() => update($, isHidden, () => true)} />
+          <Button key="hide" label="✕" onPress={() => update($, isHidden, () => true)} />
         </Box>
-        {context?.tokens === undefined ? (
-          <Text color={GREY}>المحادثة: بانتظار أول رد…</Text>
-        ) : (
-          meter('المحادثة', percent, `${fmt(used)}/${fmt(size)} · باقي ${fmt(Math.max(0, size - used))}`)
-        )}
-        {(snap?.rateLimits ?? []).map(limit =>
-          meter(
-            LIMIT_NAMES[limit.kind] ?? limit.kind,
-            limit.percentUsed,
-            `باقي ${Math.max(0, Math.round(100 - limit.percentUsed))}%${until(limit.resetsAt, now)}`,
-          ),
-        )}
-        {stats ? row('آخر رد', stats.last) : null}
-        {stats ? row('الإجمالي', stats.sum) : null}
-        <Box gap={2}>
-          <Text mono color={GREY}>{`TURNS ${stats?.turns ?? 0}`}</Text>
-          {snap?.cost ? <Text mono color={YELLOW}>{`COST≈ $${snap.cost.usd.toFixed(3)}`}</Text> : null}
-        </Box>
+        {stats ? (
+          <Box columnGap={3} flexWrap="wrap">
+            {flow('آخر رد', stats.last)}
+            {flow('الإجمالي', stats.sum)}
+            {snap?.cost ? <Text color={AMBER}>{`≈ $${snap.cost.usd.toFixed(2)}`}</Text> : null}
+          </Box>
+        ) : null}
       </Box>
     )
   })
