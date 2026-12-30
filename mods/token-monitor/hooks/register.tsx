@@ -36,15 +36,9 @@ const fmt = (n: number): string =>
 // Each meter keeps its own colour until it runs low.
 const heat = (percent: number, calm: string): string => (percent >= 85 ? ROSE : percent >= 60 ? AMBER : calm)
 
-const bar = (percent: number): [string, string] => {
-  const filled = Math.min(8, Math.max(0, Math.round((percent / 100) * 8)))
-
-  return ['▰'.repeat(filled), '▱'.repeat(8 - filled)]
-}
-
 const LIMITS: Record<string, [string, string]> = {
-  five_hour: ['5 ساعات', SKY],
-  seven_day: ['الأسبوع', MINT],
+  five_hour: ['5س', SKY],
+  seven_day: ['أسبوع', MINT],
   spend_limit: ['الإنفاق', AMBER],
 }
 
@@ -52,9 +46,9 @@ const until = (resetsAt: string | undefined, now: number): string => {
   if (!resetsAt) return ''
   const minutes = Math.max(0, Math.round((Date.parse(resetsAt) - now) / 60000))
   const days = Math.floor(minutes / 1440)
-  const hours = Math.floor((minutes % 1440) / 60)
+  const hours = Math.round((minutes % 1440) / 60)
 
-  return days > 0 ? `↻ ${days}d ${hours}h` : `↻ ${hours}h ${minutes % 60}m`
+  return days > 0 ? `↻${days}d` : `↻${hours}h`
 }
 
 export const register: Register = on => {
@@ -118,54 +112,57 @@ export const register: Register = on => {
 
     const now = await $.clock.now()
 
-    const meter = (label: string, pct: number, color: string, note: string) => {
-      const [full, empty] = bar(pct)
+    // The terminal cannot draw a fraction of a row.
+    const isTerminal = e.surface === 'terminal'
+    const thickness = isTerminal ? 1 : 0.3
 
-      return (
-        <Box gap={1}>
-          <Text color={MUTED}>{label}</Text>
-          <Box>
-            <Text color={heat(pct, color)}>{full}</Text>
-            <Text color={MUTED} dimColor>{empty}</Text>
+    // A label and its percentage, with a thin line filling underneath.
+    const meter = (label: string, pct: number, color: string, note: string) => (
+      <Box flexDirection="column" width={18}>
+        <Box justifyContent="space-between" gap={1}>
+          <Box gap={1}>
+            <Text color={MUTED}>{label}</Text>
+            <Text color={MUTED} dimColor>{note}</Text>
           </Box>
           <Text bold color={heat(pct, color)}>{`${Math.round(pct)}%`}</Text>
-          <Text color={MUTED} dimColor>{note}</Text>
         </Box>
-      )
-    }
-
-    const flow = (label: string, c: Counts) => (
-      <Box gap={1}>
-        <Text color={MUTED}>{label}</Text>
-        <Text color={SKY}>{`↑ ${fmt(c.input + c.cacheRead + c.cacheWrite)}`}</Text>
-        <Text color={VIOLET}>{`↓ ${fmt(c.output)}`}</Text>
+        <Box height={thickness} backgroundColor={isTerminal ? 'userMessageBackground' : 'promptBorder'}>
+          <Box
+            height={thickness}
+            width={`${Math.min(100, Math.max(0, Math.round(pct)))}%`}
+            backgroundColor={heat(pct, color)}
+          />
+        </Box>
       </Box>
     )
 
-    return (
-      <Box flexDirection="column" borderStyle="round" borderColor={VIOLET} paddingX={1}>
-        <Box justifyContent="space-between" gap={1}>
-          <Box columnGap={3} flexWrap="wrap">
-            {context?.tokens === undefined ? (
-              <Text color={MUTED}>السياق: بانتظار أول رد…</Text>
-            ) : (
-              meter('السياق', percent, VIOLET, `باقي ${fmt(Math.max(0, context.window - context.tokens))}`)
-            )}
-            {(snap?.rateLimits ?? []).map(limit => {
-              const [label, color] = LIMITS[limit.kind] ?? [limit.kind, SKY]
+    const total = stats ? stats.sum.input + stats.sum.cacheRead + stats.sum.cacheWrite + stats.sum.output : 0
 
-              return meter(label, limit.percentUsed, color, until(limit.resetsAt, now))
-            })}
-          </Box>
-          <Button key="hide" label="✕" onPress={() => update($, isHidden, () => true)} />
+    return (
+      <Box justifyContent="space-between" alignItems="center" gap={2} paddingX={1}>
+        <Box columnGap={3} alignItems="center" flexWrap="wrap">
+          {meter('السياق', percent, VIOLET, '')}
+          {(snap?.rateLimits ?? []).map(limit => {
+            const [label, color] = LIMITS[limit.kind] ?? [limit.kind, SKY]
+
+            return meter(label, limit.percentUsed, color, until(limit.resetsAt, now))
+          })}
+          {context?.tokens === undefined ? null : (
+            <Box gap={1}>
+              <Text color={MUTED}>باقي</Text>
+              <Text color={VIOLET}>{fmt(Math.max(0, context.window - context.tokens))}</Text>
+            </Box>
+          )}
+          {stats ? (
+            <Box gap={1}>
+              <Text color={SKY}>{`↑ ${fmt(stats.last.input + stats.last.cacheRead + stats.last.cacheWrite)}`}</Text>
+              <Text color={VIOLET}>{`↓ ${fmt(stats.last.output)}`}</Text>
+            </Box>
+          ) : null}
+          {stats ? <Text color={MUTED}>{`Σ ${fmt(total)}`}</Text> : null}
+          {snap?.cost ? <Text color={AMBER}>{`$${snap.cost.usd.toFixed(2)}`}</Text> : null}
         </Box>
-        {stats ? (
-          <Box columnGap={3} flexWrap="wrap">
-            {flow('آخر رد', stats.last)}
-            {flow('الإجمالي', stats.sum)}
-            {snap?.cost ? <Text color={AMBER}>{`≈ $${snap.cost.usd.toFixed(2)}`}</Text> : null}
-          </Box>
-        ) : null}
+        <Button key="hide" label="✕" onPress={() => update($, isHidden, () => true)} />
       </Box>
     )
   })

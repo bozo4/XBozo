@@ -1,1 +1,1 @@
-{ "name": "token-monitor", "version": "0.2.0", "description": "A compact, colorful token and quota strip above the prompt", "types": "./types/index.d.ts" }
+{ "name": "token-monitor", "version": "0.3.0", "description": "A compact, colorful token and quota strip above the prompt", "types": "./types/index.d.ts" }
