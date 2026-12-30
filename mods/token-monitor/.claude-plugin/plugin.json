@@ -1,0 +1,1 @@
+{ "name": "token-monitor", "version": "0.1.0", "description": "Hacker-style token, usage and remaining-quota screen above the prompt", "types": "./types/index.d.ts" }
